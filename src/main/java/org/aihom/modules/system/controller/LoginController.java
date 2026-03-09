@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.aihom.common.Result;
+import org.aihom.modules.system.entity.SysUser;
+import org.aihom.modules.system.service.ISysUserService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Date;
@@ -25,6 +28,9 @@ public class LoginController {
 
     // JWT 秘钥
     private static final String SSO_SECRET = "aihom_approval_secret_key_2026";
+    
+    @Autowired
+    private ISysUserService sysUserService;
 
     /**
      * 生成 JWT Token
@@ -46,25 +52,32 @@ public class LoginController {
 
         log.info("用户登录: username={}", username);
 
-        // TODO: 替换为你实际的查库验证逻辑
-        if ("admin".equals(username) && "admin".equals(password)) {
-            String realname = "管理员";
-
-            JSONObject userInfo = new JSONObject();
-            userInfo.put("id", "1");
-            userInfo.put("username", username);
-            userInfo.put("realname", realname);
-            userInfo.put("avatar", "");
-
-            JSONObject data = new JSONObject();
-            data.put("token", generateSsoToken(username, realname));
-            data.put("userInfo", userInfo);
-
-            log.info("用户登录成功: username={}", username);
-            return Result.ok("登录成功", data);
-        } else {
+        // 从数据库查询用户
+        SysUser user = sysUserService.getUserByUsername(username);
+        
+        if (user == null) {
+            log.warn("用户不存在: username={}", username);
             return Result.error("用户名或密码错误");
         }
+        
+        // 验证密码
+        if (!sysUserService.verifyPassword(password, user.getPassword())) {
+            log.warn("密码错误: username={}", username);
+            return Result.error("用户名或密码错误");
+        }
+
+        JSONObject userInfo = new JSONObject();
+        userInfo.put("id", user.getId());
+        userInfo.put("username", user.getUsername());
+        userInfo.put("realname", user.getRealname());
+        userInfo.put("avatar", user.getAvatar() != null ? user.getAvatar() : "");
+
+        JSONObject data = new JSONObject();
+        data.put("token", generateSsoToken(user.getUsername(), user.getRealname()));
+        data.put("userInfo", userInfo);
+
+        log.info("用户登录成功: username={}", username);
+        return Result.ok("登录成功", data);
     }
 
     @Operation(summary = "注册接口")

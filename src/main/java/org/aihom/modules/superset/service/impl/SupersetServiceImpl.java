@@ -75,12 +75,39 @@ public class SupersetServiceImpl implements ISupersetService {
         for (Map<String, Object> map : rawData) {
             Map<String, String> dashboard = new HashMap<>();
             dashboard.put("name", (String) map.get("name"));
-            dashboard.put("uuid", formatUuid((String) map.get("rawUuid")));
+            
+            // 处理 UUID：可能是 byte[] 或 String
+            Object rawUuidObj = map.get("rawUuid");
+            String rawUuid;
+            if (rawUuidObj instanceof byte[]) {
+                // 如果是字节数组，转换为十六进制字符串
+                rawUuid = bytesToHex((byte[]) rawUuidObj);
+            } else {
+                // 如果已经是字符串，直接使用
+                rawUuid = (String) rawUuidObj;
+            }
+            
+            dashboard.put("uuid", formatUuid(rawUuid));
             result.add(dashboard);
         }
 
         log.info("最终返回 {} 个仪表板", result.size());
         return result;
+    }
+    
+    /**
+     * 将字节数组转换为十六进制字符串
+     */
+    private String bytesToHex(byte[] bytes) {
+        StringBuilder hexString = new StringBuilder();
+        for (byte b : bytes) {
+            String hex = Integer.toHexString(0xff & b);
+            if (hex.length() == 1) {
+                hexString.append('0');
+            }
+            hexString.append(hex);
+        }
+        return hexString.toString();
     }
 
     private String formatUuid(String hex) {
